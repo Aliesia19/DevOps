@@ -1,0 +1,7 @@
+
+Flask==3.1.2
+pytest==8.4.2
+pytest-testinfra==10.2.2
+prometheus-client==0.23.1
+requests==2.32.5
+gunicorn==23.0.0

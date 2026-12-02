@@ -1,0 +1,78 @@
+
+
+services:
+  api-v1:
+    image: independentwork7:local
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    container_name: independentwork7-v1
+    environment:
+      SERVICE_VERSION: v1
+      DATABASE_PATH: /app/data/submissions.db
+      LOG_PATH: /app/logs/service.jsonl
+      SIMULATE_CONFIRMATION_FAILURE: "false"
+    ports:
+      - "5001:5000"
+    volumes:
+      - shared-data:/app/data
+      - shared-logs:/app/logs
+    restart: unless-stopped
+
+  api-v2:
+    image: independentwork7:local
+    container_name: independentwork7-v2
+    environment:
+      SERVICE_VERSION: v2
+      DATABASE_PATH: /app/data/submissions.db
+      LOG_PATH: /app/logs/service.jsonl
+      SIMULATE_CONFIRMATION_FAILURE: "${V2_SIMULATE_FAILURE:-false}"
+    ports:
+      - "5002:5000"
+    volumes:
+      - shared-data:/app/data
+      - shared-logs:/app/logs
+    restart: unless-stopped
+    depends_on:
+      - api-v1
+
+  staging:
+    image: independentwork7:local
+    container_name: independentwork7-staging
+    environment:
+      SERVICE_VERSION: v1
+      DATABASE_PATH: /app/data/submissions.db
+      LOG_PATH: /app/logs/service.jsonl
+      SIMULATE_CONFIRMATION_FAILURE: "false"
+    ports:
+      - "5003:5000"
+    volumes:
+      - staging-data:/app/data
+      - staging-logs:/app/logs
+    restart: unless-stopped
+    profiles:
+      - staging
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: independentwork7-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    depends_on:
+      - api-v1
+      - api-v2
+    restart: unless-stopped
+
+volumes:
+  shared-data:
+  shared-logs:
+  staging-data:
+  staging-logs:
+  prometheus-data:
+

@@ -1,0 +1,207 @@
+﻿
+name: IndependentWork7 CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Test, build and deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Testinfra image
+        run: |
+          docker build \
+            -f deploy/Dockerfile.testinfra \
+            -t independentwork7-testinfra .
+
+      - name: Run application tests
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            independentwork7-testinfra \
+            python -m pytest -p no:cacheprovider \
+            tests/test_api.py tests/test_failure.py -v
+
+      - name: Build application image
+        run: |
+          docker build \
+            -f deploy/Dockerfile \
+            -t independentwork7:ci .
+
+      - name: Start application container
+        run: |
+          docker run -d \
+            --name independentwork7-v1 \
+            -p 5001:5000 \
+            -e SERVICE_VERSION=v1 \
+            -e DATABASE_PATH=/app/data/submissions.db \
+            -e LOG_PATH=/app/logs/service.jsonl \
+            independentwork7:ci
+
+      - name: Wait for application
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:5001/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          docker logs independentwork7-v1
+          exit 1
+
+      - name: Run Testinfra tests
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            independentwork7-testinfra \
+            python -m pytest -p no:cacheprovider \
+            tests/test_container.py -v
+
+      - name: Prepare v1 and v2 artifacts
+        run: |
+          mkdir -p artifacts
+
+          docker tag independentwork7:ci independentwork7:v1
+          docker tag independentwork7:ci independentwork7:v2
+
+          docker save -o artifacts/independentwork7-v1.tar independentwork7:v1
+          docker save -o artifacts/independentwork7-v2.tar independentwork7:v2
+
+          sha256sum artifacts/independentwork7-v1.tar \
+            > artifacts/independentwork7-v1.sha256
+
+          sha256sum artifacts/independentwork7-v2.tar \
+            > artifacts/independentwork7-v2.sha256
+
+      - name: Upload v1 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: independentwork7-v1
+          path: |
+            artifacts/independentwork7-v1.tar
+            artifacts/independentwork7-v1.sha256
+
+      - name: Upload v2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: independentwork7-v2
+          path: |
+            artifacts/independentwork7-v2.tar
+            artifacts/independentwork7-v2.sha256
+
+      - name: Deploy v2 to staging and verify
+        run: |
+          set -euo pipefail
+
+          IMAGE_ID=$(docker image inspect independentwork7:v2 --format '{{.Id}}')
+
+          docker run -d \
+            --name independentwork7-staging \
+            -p 5003:5000 \
+            -e SERVICE_VERSION=v2 \
+            -e DATABASE_PATH=/app/data/submissions.db \
+            -e LOG_PATH=/app/logs/service.jsonl \
+            -e SIMULATE_CONFIRMATION_FAILURE=false \
+            -v staging-data:/app/data \
+            -v staging-logs:/app/logs \
+            independentwork7:v2
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:5003/health; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://localhost:5003/health
+
+          STAGING_STATUS=$(curl -sS \
+            -o /tmp/staging-response.json \
+            -w "%{http_code}" \
+            -X POST http://localhost:5003/submissions \
+            -H "Content-Type: application/json" \
+            -d "{\"group_code\":\"SE-12\",\"submission_key\":\"staging-${GITHUB_RUN_ID}\"}")
+
+          cat /tmp/staging-response.json
+
+          if [ "$STAGING_STATUS" != "201" ]; then
+            echo "Staging deployment failed: HTTP $STAGING_STATUS"
+            exit 1
+          fi
+
+          echo "Staging deployment successful"
+
+          STAGING_IMAGE_ID=$(docker inspect independentwork7-staging --format '{{.Image}}')
+
+          if [ "$STAGING_IMAGE_ID" != "$IMAGE_ID" ]; then
+            echo "Staging image does not match the built artifact"
+            exit 1
+          fi
+
+      - name: Promote the same artifact to production
+        run: |
+          set -euo pipefail
+
+          IMAGE_ID=$(docker image inspect independentwork7:v2 --format '{{.Id}}')
+
+          docker run -d \
+            --name independentwork7-production \
+            -p 5004:5000 \
+            -e SERVICE_VERSION=v2 \
+            -e DATABASE_PATH=/app/data/submissions.db \
+            -e LOG_PATH=/app/logs/service.jsonl \
+            -e SIMULATE_CONFIRMATION_FAILURE=false \
+            -v production-data:/app/data \
+            -v production-logs:/app/logs \
+            independentwork7:v2
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:5004/health; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://localhost:5004/health
+
+          PRODUCTION_STATUS=$(curl -sS \
+            -o /tmp/production-response.json \
+            -w "%{http_code}" \
+            -X POST http://localhost:5004/submissions \
+            -H "Content-Type: application/json" \
+            -d "{\"group_code\":\"SE-12\",\"submission_key\":\"production-${GITHUB_RUN_ID}\"}")
+
+          cat /tmp/production-response.json
+
+          if [ "$PRODUCTION_STATUS" != "201" ]; then
+            echo "Production deployment failed: HTTP $PRODUCTION_STATUS"
+            exit 1
+          fi
+
+          PRODUCTION_IMAGE_ID=$(docker inspect independentwork7-production --format '{{.Image}}')
+
+          if [ "$PRODUCTION_IMAGE_ID" != "$IMAGE_ID" ]; then
+            echo "Production image does not match the tested artifact"
+            exit 1
+          fi
+
+          echo "Production deployment successful"
+          echo "The same Docker image was used in staging and production"
+
