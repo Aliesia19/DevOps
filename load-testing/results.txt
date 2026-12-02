@@ -1,0 +1,19 @@
+Molotov Load Test Results
+=========================
+
+Tool: Molotov 2.6
+Workers: 5
+Duration: 30 seconds
+
+Tested endpoints:
+- GET /
+- GET /health
+
+Successful requests: 6823
+Failed requests: 0
+
+Average request rate: approximately 227 requests/second
+
+Result: PASSED
+
+All requests returned HTTP 200 and passed JSON validation.

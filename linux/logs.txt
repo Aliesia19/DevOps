@@ -1,0 +1,21 @@
+==========================================
+SYSTEM JOURNAL - LAST 10 ENTRIES
+==========================================
+Dec 01 15:37:33 DESKTOP-0IDT71C systemd[1]: Started ssh.service - OpenBSD Secure Shell server.
+Dec 01 15:37:33 DESKTOP-0IDT71C sudo[13426]: pam_unix(sudo:session): session closed for user root
+Dec 01 15:38:23 DESKTOP-0IDT71C wsl-pro-service[12790]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/dream/.ubuntupro/.address": open /mnt/c/Users/dream/.ubuntupro/.address: no such file or directory
+Dec 01 15:39:23 DESKTOP-0IDT71C wsl-pro-service[12790]: WARNING Daemon: could not connect to Windows Agent: could not get address: could not read agent port file "/mnt/c/Users/dream/.ubuntupro/.address": open /mnt/c/Users/dream/.ubuntupro/.address: no such file or directory
+Dec 01 15:39:23 DESKTOP-0IDT71C wsl-pro-service[12790]: WARNING Exiting after <nil>: check if the Windows agent is installed and running.
+Dec 01 15:39:23 DESKTOP-0IDT71C systemd[1]: wsl-pro.service: Deactivated successfully.
+Dec 01 15:39:23 DESKTOP-0IDT71C systemd[1]: wsl-pro.service: Consumed 743ms CPU time over 31min 4.828s wall clock time, 66.9M memory peak.
+Dec 01 15:39:27 DESKTOP-0IDT71C kernel: MemoryReclaim (128): drop_caches: 3
+Dec 01 15:42:29 DESKTOP-0IDT71C PackageKit[12946]: daemon quit
+Dec 01 15:42:29 DESKTOP-0IDT71C systemd[1]: packagekit.service: Deactivated successfully.
+
+==========================================
+SSH SERVICE JOURNAL
+==========================================
+Dec 01 15:37:33 DESKTOP-0IDT71C systemd[1]: Starting ssh.service - OpenBSD Secure Shell server...
+Dec 01 15:37:33 DESKTOP-0IDT71C sshd[13572]: Server listening on 0.0.0.0 port 22.
+Dec 01 15:37:33 DESKTOP-0IDT71C sshd[13572]: Server listening on :: port 22.
+Dec 01 15:37:33 DESKTOP-0IDT71C systemd[1]: Started ssh.service - OpenBSD Secure Shell server.

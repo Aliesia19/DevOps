@@ -1,0 +1,10 @@
+[Unit]
+Description=Run My Test Service Every Minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Unit=mytest.service
+
+[Install]
+WantedBy=timers.target

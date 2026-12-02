@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hello-independentwork4"
+version = "0.1.0"
+description = "A simple Python package created for IndependentWork4"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "IndependentWork4 Student" }
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

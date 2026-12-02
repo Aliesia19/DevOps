@@ -1,0 +1,8 @@
+[Unit]
+Description=My Test Service - Write to log
+
+[Service]
+Type=oneshot
+WorkingDirectory=/tmp
+ExecStart=/bin/sh -c 'echo "$(date --iso-8601=seconds) - mytest service executed" >> test.log'
+
